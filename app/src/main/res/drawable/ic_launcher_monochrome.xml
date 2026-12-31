@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome Calendar + Streak Flame for Android 13-16 Themed Icons -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M39,28 h4 a2,2 0 0,1 2,2 v4 h18 v-4 a2,2 0 0,1 2,-2 h4 a2,2 0 0,1 2,2 v4 h5 a8,8 0 0,1 8,8 v14 c-3,-4 -7,-7 -13,-8 v-4 h-46 v26 a2,2 0 0,0 2,2 h24 c0.5,2.5 1.5,4.5 3,6 h-27 a8,8 0 0,1 -8,-8 v-32 a8,8 0 0,1 8,-8 h5 v-4 a2,2 0 0,1 2,-2 z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M37,57 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M50,57 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M37,69 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M71,52 C71,52 82,61 82,70 C82,76.6 76.8,82 70,82 C63.2,82 58,76.6 58,70 C58,65.2 61,60.5 63.5,58 C63.5,61 65.5,62.5 66.5,62.5 C66,58 68.2,54.2 71,52 Z" />
+</vector>

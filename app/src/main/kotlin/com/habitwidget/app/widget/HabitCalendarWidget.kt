@@ -237,16 +237,16 @@ private fun UnifiedSummaryContent(
                     maxLines = 1,
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
                 Text(
-                    text = "$completedTodayCount of $totalCount done · Tap a habit for calendar",
+                    text = "$completedTodayCount of $totalCount done · Tap habit for calendar",
                     maxLines = 1,
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                     ),
                 )
             }
@@ -254,9 +254,10 @@ private fun UnifiedSummaryContent(
             // Switch to Monthly Calendar view
             Box(
                 modifier = GlanceModifier
-                    .cornerRadius(12.dp)
+                    .height(30.dp)
+                    .cornerRadius(15.dp)
                     .background(GlanceTheme.colors.surfaceVariant)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 10.dp)
                     .let { mod ->
                         if (interactive) mod.clickable(actionRunCallback<ToggleViewModeAction>())
                         else mod
@@ -267,7 +268,7 @@ private fun UnifiedSummaryContent(
                     text = "📅 Cal",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -278,8 +279,8 @@ private fun UnifiedSummaryContent(
             // Add / Manage habits button
             Box(
                 modifier = GlanceModifier
-                    .size(26.dp)
-                    .cornerRadius(13.dp)
+                    .size(30.dp)
+                    .cornerRadius(15.dp)
                     .background(GlanceTheme.colors.secondaryContainer)
                     .let { mod ->
                         if (interactive) mod.clickable(actionRunCallback<OpenHabitManagerAction>())
@@ -291,14 +292,14 @@ private fun UnifiedSummaryContent(
                     text = "+",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSecondaryContainer,
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
             }
         }
 
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(10.dp))
 
         // Scrollable list of all habits
         LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
@@ -310,7 +311,7 @@ private fun UnifiedSummaryContent(
                         today = today,
                         interactive = interactive,
                     )
-                    Spacer(modifier = GlanceModifier.height(6.dp))
+                    Spacer(modifier = GlanceModifier.height(7.dp))
                 }
             }
         }
@@ -333,9 +334,9 @@ private fun SummaryHabitRow(
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .cornerRadius(14.dp)
+            .cornerRadius(16.dp)
             .background(GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left side: Emoji + Name + Streak (tapping opens this habit's Monthly Calendar)
@@ -356,24 +357,24 @@ private fun SummaryHabitRow(
             if (habit.emoji.isNotBlank()) {
                 Text(
                     text = habit.emoji,
-                    style = TextStyle(fontSize = 18.sp),
+                    style = TextStyle(fontSize = 20.sp),
                 )
             } else {
                 Box(
                     modifier = GlanceModifier
-                        .size(10.dp)
-                        .cornerRadius(5.dp)
+                        .size(11.dp)
+                        .cornerRadius(6.dp)
                         .background(accentProvider),
                 ) {}
             }
-            Spacer(modifier = GlanceModifier.width(8.dp))
+            Spacer(modifier = GlanceModifier.width(9.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
                     text = habit.name,
                     maxLines = 1,
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -391,7 +392,7 @@ private fun SummaryHabitRow(
                     maxLines = 1,
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                     ),
                 )
             }
@@ -424,7 +425,8 @@ private fun HabitCalendarContent(
     interactive: Boolean,
 ) {
     val size = LocalSize.current
-    val isCompact = size.height < 230.dp
+    val isCompact = size.height < 210.dp
+    val isLarge = size.height >= 280.dp
     val accentColor = Color(habit.colorHex)
     val accentProvider = ColorProvider(accentColor)
     val partialProvider = ColorProvider(accentColor.copy(alpha = 0.30f))
@@ -437,9 +439,13 @@ private fun HabitCalendarContent(
             .appWidgetBackground()
             .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(24.dp)
-            .padding(horizontal = 12.dp, vertical = if (isCompact) 8.dp else 11.dp),
+            .padding(
+                horizontal = if (isLarge) 14.dp else 12.dp,
+                vertical = if (isCompact) 8.dp else 12.dp,
+            ),
     ) {
         // 1. Header: Back to All Summary + Habit switcher + Habit title + Add button
+        val headerBtnSize = if (isCompact) 24.dp else 28.dp
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -447,9 +453,10 @@ private fun HabitCalendarContent(
             // Back to Unified Summary button
             Box(
                 modifier = GlanceModifier
-                    .cornerRadius(11.dp)
+                    .height(headerBtnSize)
+                    .cornerRadius(headerBtnSize / 2)
                     .background(GlanceTheme.colors.surfaceVariant)
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .padding(horizontal = 9.dp)
                     .let { mod ->
                         if (interactive) mod.clickable(actionRunCallback<ToggleViewModeAction>())
                         else mod
@@ -460,7 +467,7 @@ private fun HabitCalendarContent(
                     text = "☰ All",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 11.sp,
+                        fontSize = if (isCompact) 11.sp else 12.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -471,11 +478,12 @@ private fun HabitCalendarContent(
             if (habitCount > 1 && interactive) {
                 MiniCircleButton(
                     label = "‹",
+                    size = headerBtnSize,
                     onClick = actionRunCallback<SwitchHabitAction>(
                         actionParametersOf(HabitWidgetKeys.PARAM_DELTA to -1)
                     ),
                 )
-                Spacer(modifier = GlanceModifier.width(4.dp))
+                Spacer(modifier = GlanceModifier.width(5.dp))
             }
 
             Row(
@@ -500,16 +508,17 @@ private fun HabitCalendarContent(
                     maxLines = 1,
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = if (isCompact) 12.sp else 14.sp,
+                        fontSize = if (isCompact) 13.sp else 15.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
             }
 
             if (habitCount > 1 && interactive) {
-                Spacer(modifier = GlanceModifier.width(4.dp))
+                Spacer(modifier = GlanceModifier.width(5.dp))
                 MiniCircleButton(
                     label = "›",
+                    size = headerBtnSize,
                     onClick = actionRunCallback<SwitchHabitAction>(
                         actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 1)
                     ),
@@ -521,8 +530,8 @@ private fun HabitCalendarContent(
             // Add / Manage habits button
             Box(
                 modifier = GlanceModifier
-                    .size(26.dp)
-                    .cornerRadius(13.dp)
+                    .size(headerBtnSize)
+                    .cornerRadius(headerBtnSize / 2)
                     .background(GlanceTheme.colors.secondaryContainer)
                     .let { mod ->
                         if (interactive) mod.clickable(actionRunCallback<OpenHabitManagerAction>())
@@ -534,25 +543,25 @@ private fun HabitCalendarContent(
                     text = "+",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSecondaryContainer,
-                        fontSize = 15.sp,
+                        fontSize = if (isCompact) 15.sp else 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
             }
         }
 
-        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 7.dp))
+        Spacer(modifier = GlanceModifier.height(if (isCompact) 5.dp else 8.dp))
 
         // 2. Streaks & Quick Today Action Strip
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatChip(text = "🔥 ${stats.currentStreak}d")
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            StatChip(text = "🏆 ${stats.bestStreak}d")
-            Spacer(modifier = GlanceModifier.width(4.dp))
-            StatChip(text = "${stats.completedInMonth}/${stats.totalDaysInMonth}")
+            StatChip(text = "🔥 ${stats.currentStreak}d", isCompact = isCompact)
+            Spacer(modifier = GlanceModifier.width(5.dp))
+            StatChip(text = "🏆 ${stats.bestStreak}d", isCompact = isCompact)
+            Spacer(modifier = GlanceModifier.width(5.dp))
+            StatChip(text = "${stats.completedInMonth}/${stats.totalDaysInMonth}", isCompact = isCompact)
 
             Spacer(modifier = GlanceModifier.defaultWeight())
 
@@ -568,7 +577,7 @@ private fun HabitCalendarContent(
             )
         }
 
-        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 6.dp))
+        Spacer(modifier = GlanceModifier.height(if (isCompact) 4.dp else 8.dp))
 
         // 3. Month Navigation Row
         val monthTitle = "${
@@ -581,8 +590,8 @@ private fun HabitCalendarContent(
         ) {
             Box(
                 modifier = GlanceModifier
-                    .size(22.dp)
-                    .cornerRadius(11.dp)
+                    .size(28.dp)
+                    .cornerRadius(14.dp)
                     .let { mod ->
                         if (interactive) {
                             mod.clickable(
@@ -598,7 +607,7 @@ private fun HabitCalendarContent(
                     text = "‹",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 14.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -621,8 +630,8 @@ private fun HabitCalendarContent(
                 Text(
                     text = monthTitle,
                     style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 11.sp,
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = if (isCompact) 12.sp else 14.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -630,8 +639,8 @@ private fun HabitCalendarContent(
 
             Box(
                 modifier = GlanceModifier
-                    .size(22.dp)
-                    .cornerRadius(11.dp)
+                    .size(28.dp)
+                    .cornerRadius(14.dp)
                     .let { mod ->
                         if (interactive) {
                             mod.clickable(
@@ -647,14 +656,14 @@ private fun HabitCalendarContent(
                     text = "›",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 14.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
             }
         }
 
-        Spacer(modifier = GlanceModifier.height(2.dp))
+        Spacer(modifier = GlanceModifier.height(if (isCompact) 2.dp else 4.dp))
 
         // 4. Weekday Headers (S M T W T F S)
         Row(modifier = GlanceModifier.fillMaxWidth()) {
@@ -667,8 +676,8 @@ private fun HabitCalendarContent(
                         text = dayLabel,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = if (isCompact) 10.sp else 12.sp,
+                            fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         ),
                     )
@@ -676,7 +685,7 @@ private fun HabitCalendarContent(
             }
         }
 
-        Spacer(modifier = GlanceModifier.height(2.dp))
+        Spacer(modifier = GlanceModifier.height(if (isCompact) 2.dp else 4.dp))
 
         // 5. Calendar Month Grid (5 or 6 rows x 7 columns)
         Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
@@ -694,6 +703,7 @@ private fun HabitCalendarContent(
                             slipProvider = slipProvider,
                             onAccentProvider = onAccentProvider,
                             isCompact = isCompact,
+                            isLarge = isLarge,
                             interactive = interactive,
                             modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
                         )
@@ -719,8 +729,8 @@ private fun TodayActionControls(
         if (habit.type == HabitType.BUILD && habit.effectiveTarget > 1 && stats.todayCount > 0 && interactive) {
             Box(
                 modifier = GlanceModifier
-                    .size(22.dp)
-                    .cornerRadius(11.dp)
+                    .size(26.dp)
+                    .cornerRadius(13.dp)
                     .background(GlanceTheme.colors.widgetBackground)
                     .clickable(
                         actionRunCallback<DecrementDayAction>(
@@ -736,7 +746,7 @@ private fun TodayActionControls(
                     text = "−",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
@@ -774,9 +784,9 @@ private fun TodayActionControls(
 
         Box(
             modifier = GlanceModifier
-                .cornerRadius(12.dp)
+                .cornerRadius(13.dp)
                 .background(todayBg)
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
                 .let { mod ->
                     if (interactive) {
                         mod.clickable(
@@ -795,7 +805,7 @@ private fun TodayActionControls(
                 text = todayLabel,
                 style = TextStyle(
                     color = todayTextColor,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 ),
             )
@@ -812,6 +822,7 @@ private fun CalendarDaySlot(
     slipProvider: ColorProvider,
     onAccentProvider: ColorProvider,
     isCompact: Boolean,
+    isLarge: Boolean,
     interactive: Boolean,
     modifier: GlanceModifier,
 ) {
@@ -820,7 +831,16 @@ private fun CalendarDaySlot(
         contentAlignment = Alignment.Center,
     ) {
         if (cell != null) {
-            val pillSize = if (isCompact) 20.dp else 25.dp
+            val pillSize = when {
+                isCompact -> 22.dp
+                isLarge -> 34.dp
+                else -> 28.dp
+            }
+            val dayFontSize = when {
+                isCompact -> 11.sp
+                isLarge -> 14.sp
+                else -> 12.sp
+            }
             val bgModifier = when {
                 cell.status == DayStatus.COMPLETED -> GlanceModifier.background(accentProvider)
                 cell.status == DayStatus.PARTIAL -> GlanceModifier.background(partialProvider)
@@ -860,11 +880,11 @@ private fun CalendarDaySlot(
                     text = cell.dayOfMonth.toString(),
                     style = TextStyle(
                         color = textColor,
-                        fontSize = if (isCompact) 10.sp else 11.sp,
+                        fontSize = dayFontSize,
                         fontWeight = if (cell.status != DayStatus.EMPTY || cell.isToday) {
                             FontWeight.Bold
                         } else {
-                            FontWeight.Normal
+                            FontWeight.Medium
                         },
                         textAlign = TextAlign.Center,
                     ),
@@ -875,19 +895,22 @@ private fun CalendarDaySlot(
 }
 
 @Composable
-private fun StatChip(text: String) {
+private fun StatChip(
+    text: String,
+    isCompact: Boolean = false,
+) {
     Box(
         modifier = GlanceModifier
-            .cornerRadius(10.dp)
+            .cornerRadius(11.dp)
             .background(GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = 6.dp, vertical = 3.dp),
+            .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
-                fontSize = 11.sp,
+                fontSize = if (isCompact) 11.sp else 12.sp,
                 fontWeight = FontWeight.Medium,
             ),
         )
@@ -897,12 +920,13 @@ private fun StatChip(text: String) {
 @Composable
 private fun MiniCircleButton(
     label: String,
+    size: androidx.compose.ui.unit.Dp = 28.dp,
     onClick: androidx.glance.action.Action,
 ) {
     Box(
         modifier = GlanceModifier
-            .size(22.dp)
-            .cornerRadius(11.dp)
+            .size(size)
+            .cornerRadius(size / 2)
             .background(GlanceTheme.colors.surfaceVariant)
             .clickable(onClick),
         contentAlignment = Alignment.Center,
@@ -911,7 +935,7 @@ private fun MiniCircleButton(
             text = label,
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
-                fontSize = 13.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )

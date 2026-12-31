@@ -366,6 +366,7 @@ private fun HabitManagerScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HabitRowCard(
     habit: Habit,
@@ -390,50 +391,51 @@ private fun HabitRowCard(
             )
             .then(
                 if (isAssignedToWidget) {
-                    Modifier.border(2.dp, accent, RoundedCornerShape(16.dp))
+                    Modifier.border(2.dp, accent, RoundedCornerShape(18.dp))
                 } else Modifier
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val badgeText = habit.emoji.ifBlank {
-                    habit.name.firstOrNull()?.uppercase() ?: "•"
-                }
-                Text(
-                    text = badgeText,
-                    fontSize = if (habit.emoji.isNotBlank()) 20.sp else 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    val badgeText = habit.emoji.ifBlank {
+                        habit.name.firstOrNull()?.uppercase() ?: "•"
+                    }
+                    Text(
+                        text = badgeText,
+                        fontSize = if (habit.emoji.isNotBlank()) 20.sp else 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = habit.name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                     )
+
                     val modeLabel = when {
                         habit.type == HabitType.AVOID -> "Avoid"
                         habit.effectiveTarget > 1 && habit.unit.isNotBlank() ->
@@ -441,64 +443,96 @@ private fun HabitRowCard(
                         habit.effectiveTarget > 1 -> "${habit.effectiveTarget}/day"
                         else -> null
                     }
-                    if (modeLabel != null) {
-                        Surface(
-                            color = if (habit.type == HabitType.AVOID) {
-                                Color(HabitPresets.SLIP_COLOR_HEX).copy(alpha = 0.15f)
-                            } else {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            },
-                            shape = RoundedCornerShape(6.dp),
+
+                    if (modeLabel != null || isAssignedToWidget) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = modeLabel,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (habit.type == HabitType.AVOID) {
-                                    Color(HabitPresets.SLIP_COLOR_HEX)
-                                } else {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                },
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                    if (isAssignedToWidget) {
-                        Surface(
-                            color = accent.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text(
-                                text = "Active",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = accent,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            if (modeLabel != null) {
+                                Surface(
+                                    color = if (habit.type == HabitType.AVOID) {
+                                        Color(HabitPresets.SLIP_COLOR_HEX).copy(alpha = 0.15f)
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                ) {
+                                    Text(
+                                        text = modeLabel,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (habit.type == HabitType.AVOID) {
+                                            Color(HabitPresets.SLIP_COLOR_HEX)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        },
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                            if (isAssignedToWidget) {
+                                Surface(
+                                    color = accent.copy(alpha = 0.2f),
+                                    shape = RoundedCornerShape(8.dp),
+                                ) {
+                                    Text(
+                                        text = "Active on widget",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(2.dp))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 val summary = if (habit.type == HabitType.AVOID) {
-                    "🔥 ${currentStreak}d clean  •  🏆 ${bestStreak}d best  •  $monthCompleted clean, $monthSlipped slips"
+                    "🔥 ${currentStreak}d clean · 🏆 ${bestStreak}d · $monthCompleted clean, $monthSlipped slips"
                 } else {
-                    "🔥 ${currentStreak}d streak  •  🏆 ${bestStreak}d best  •  $monthCompleted/$monthTotal this month"
+                    "🔥 ${currentStreak}d streak · 🏆 ${bestStreak}d best · $monthCompleted/$monthTotal mo"
                 }
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
                 )
-            }
 
-            TextButton(onClick = onEdit) {
-                Text("Edit")
-            }
-            TextButton(onClick = onDelete) {
-                Text(
-                    text = "Delete",
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TextButton(
+                        onClick = onEdit,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text("Edit", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onDelete,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "Delete",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
             }
         }
     }
