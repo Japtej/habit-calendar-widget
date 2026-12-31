@@ -60,7 +60,7 @@ class HabitCalendarWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
-    override val previewSizeMode: SizeMode = SizeMode.Responsive(
+    override val previewSizeMode = SizeMode.Responsive(
         setOf(DpSize(280.dp, 220.dp), DpSize(340.dp, 280.dp))
     )
 
