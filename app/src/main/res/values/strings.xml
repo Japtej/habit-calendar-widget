@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Habit Widget</string>
+    <string name="widget_name">Habit Calendar</string>
+    <string name="widget_description">Track daily habits with an interactive monthly calendar and streaks right on your home screen.</string>
+</resources>
