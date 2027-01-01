@@ -43,6 +43,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.habitwidget.app.data.CalendarDayCell
+import com.habitwidget.app.data.CalendarMarkerStyle
 import com.habitwidget.app.data.CalendarMonthBuilder
 import com.habitwidget.app.data.DayStatus
 import com.habitwidget.app.data.Habit
@@ -80,29 +81,39 @@ class HabitCalendarWidget : GlanceAppWidget() {
             val displayMonth = repo.getWidgetDisplayMonth(appWidgetId)
             val weekOffset = repo.getWidgetWeekOffset(appWidgetId)
             val selectedHabitId = repo.getWidgetHabitId(appWidgetId)
+            val markerStyle = repo.getCalendarMarkerStyle()
             val today = LocalDate.now()
 
             GlanceTheme {
                 if (habits.isEmpty()) {
                     EmptyHabitWidget()
-                } else if (viewMode == WidgetViewMode.WEEK_MATRIX) {
-                    WeekMatrixContent(
-                        habits = habits,
-                        weekOffset = weekOffset,
-                        today = today,
-                        interactive = true,
-                    )
                 } else {
-                    val selectedHabit = selectedHabitId?.let { idToFind ->
-                        habits.firstOrNull { it.id == idToFind }
+                    when (viewMode) {
+                        WidgetViewMode.TODAY_TILES -> TodayTilesContent(
+                            habits = habits,
+                            today = today,
+                            interactive = true,
+                        )
+                        WidgetViewMode.WEEK_MATRIX -> WeekMatrixContent(
+                            habits = habits,
+                            weekOffset = weekOffset,
+                            today = today,
+                            interactive = true,
+                        )
+                        WidgetViewMode.MONTH_CALENDAR -> {
+                            val selectedHabit = selectedHabitId?.let { idToFind ->
+                                habits.firstOrNull { it.id == idToFind }
+                            }
+                            UnifiedMonthCalendarContent(
+                                habits = habits,
+                                selectedHabit = selectedHabit,
+                                displayMonth = displayMonth,
+                                markerStyle = markerStyle,
+                                today = today,
+                                interactive = true,
+                            )
+                        }
                     }
-                    UnifiedMonthCalendarContent(
-                        habits = habits,
-                        selectedHabit = selectedHabit,
-                        displayMonth = displayMonth,
-                        today = today,
-                        interactive = true,
-                    )
                 }
             }
         }
@@ -120,7 +131,6 @@ class HabitCalendarWidget : GlanceAppWidget() {
                 dailyTarget = 8,
                 unit = "glasses",
                 dailyLogs = mapOf(
-                    today.minusDays(3).toString() to 8,
                     today.minusDays(2).toString() to 8,
                     today.minusDays(1).toString() to 8,
                     today.toString() to 5,
@@ -134,8 +144,6 @@ class HabitCalendarWidget : GlanceAppWidget() {
                 type = HabitType.BUILD,
                 dailyTarget = 1,
                 dailyLogs = mapOf(
-                    today.minusDays(4).toString() to 1,
-                    today.minusDays(2).toString() to 1,
                     today.minusDays(1).toString() to 1,
                     today.toString() to 1,
                 ),
@@ -147,18 +155,24 @@ class HabitCalendarWidget : GlanceAppWidget() {
                 colorHex = 0xFF8B5CF6,
                 type = HabitType.AVOID,
                 dailyLogs = mapOf(
-                    today.minusDays(2).toString() to -1,
                     today.minusDays(1).toString() to 1,
                     today.toString() to 1,
                 ),
+            ),
+            Habit(
+                id = "preview-read",
+                name = "Read 20m",
+                emoji = "📚",
+                colorHex = 0xFFF59E0B,
+                type = HabitType.BUILD,
+                dailyTarget = 1,
             ),
         )
 
         provideContent {
             GlanceTheme {
-                WeekMatrixContent(
+                TodayTilesContent(
                     habits = sampleHabits,
-                    weekOffset = 0,
                     today = today,
                     interactive = false,
                 )
@@ -194,8 +208,351 @@ private fun EmptyHabitWidget() {
 }
 
 /**
- * VIEW 1: Unified Week Matrix (All Habits x 7 Days + Live Streaks).
- * Every cell is directly tappable on the home screen.
+ * Shared 3-tab widget header: [Today | Week | Month] + optional right badge + [+] button.
+ */
+@Composable
+private fun WidgetModeHeader(
+    activeMode: WidgetViewMode,
+    rightSummary: String? = null,
+    interactive: Boolean,
+) {
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 3-tab pill bar
+        Row(
+            modifier = GlanceModifier
+                .cornerRadius(15.dp)
+                .background(GlanceTheme.colors.surfaceVariant)
+                .padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ModeTabPill(
+                label = "Today",
+                selected = activeMode == WidgetViewMode.TODAY_TILES,
+                targetMode = WidgetViewMode.TODAY_TILES,
+                interactive = interactive,
+            )
+            ModeTabPill(
+                label = "Week",
+                selected = activeMode == WidgetViewMode.WEEK_MATRIX,
+                targetMode = WidgetViewMode.WEEK_MATRIX,
+                interactive = interactive,
+            )
+            ModeTabPill(
+                label = "Month",
+                selected = activeMode == WidgetViewMode.MONTH_CALENDAR,
+                targetMode = WidgetViewMode.MONTH_CALENDAR,
+                interactive = interactive,
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.defaultWeight())
+
+        if (rightSummary != null) {
+            Text(
+                text = rightSummary,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+        }
+
+        // Add / Manage / Settings button
+        Box(
+            modifier = GlanceModifier
+                .size(28.dp)
+                .cornerRadius(14.dp)
+                .background(GlanceTheme.colors.secondaryContainer)
+                .let { mod ->
+                    if (interactive) mod.clickable(actionRunCallback<OpenHabitManagerAction>())
+                    else mod
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "+",
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSecondaryContainer,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeTabPill(
+    label: String,
+    selected: Boolean,
+    targetMode: WidgetViewMode,
+    interactive: Boolean,
+) {
+    Box(
+        modifier = GlanceModifier
+            .height(26.dp)
+            .cornerRadius(13.dp)
+            .then(
+                if (selected) GlanceModifier.background(GlanceTheme.colors.primary)
+                else GlanceModifier
+            )
+            .padding(horizontal = 10.dp)
+            .let { mod ->
+                if (interactive && !selected) {
+                    mod.clickable(
+                        actionRunCallback<SetViewModeAction>(
+                            actionParametersOf(HabitWidgetKeys.PARAM_VIEW_MODE to targetMode.name)
+                        )
+                    )
+                } else mod
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(
+                color = if (selected) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+    }
+}
+
+/**
+ * VIEW 1: Adaptive Today Dashboard (Zero-Scroll Tile Grid).
+ * - 1..6 habits: 2 columns (spacious tiles, 3 rows max)
+ * - 7+ habits: 3 columns (compact tiles, fits up to 12 habits in 4 rows with zero scrolling!)
+ * - Uses LazyColumn of rows so 13+ habits or small widget heights scroll smoothly without clipping.
+ */
+@Composable
+private fun TodayTilesContent(
+    habits: List<Habit>,
+    today: LocalDate,
+    interactive: Boolean,
+) {
+    val todayIso = today.toString()
+    val todayMonth = YearMonth.from(today)
+    val doneCount = habits.count { it.statusOn(todayIso) == DayStatus.COMPLETED }
+    val columns = if (habits.size <= 6) 2 else 3
+    val isDense = habits.size > 9
+    val rows = habits.chunked(columns)
+
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .appWidgetBackground()
+            .background(GlanceTheme.colors.widgetBackground)
+            .cornerRadius(24.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        WidgetModeHeader(
+            activeMode = WidgetViewMode.TODAY_TILES,
+            rightSummary = "$doneCount/${habits.size}",
+            interactive = interactive,
+        )
+
+        Spacer(modifier = GlanceModifier.height(8.dp))
+
+        LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+            items(rows.indices.toList(), itemId = { it.toLong() }) { rowIndex ->
+                val rowHabits = rows[rowIndex]
+                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                    Row(modifier = GlanceModifier.fillMaxWidth()) {
+                        for (col in 0 until columns) {
+                            if (col > 0) {
+                                Spacer(modifier = GlanceModifier.width(if (columns == 3) 6.dp else 8.dp))
+                            }
+                            val habit = rowHabits.getOrNull(col)
+                            if (habit != null) {
+                                val stats = StreakCalculator.calculateStats(habit, todayMonth, today)
+                                TodayHabitTile(
+                                    habit = habit,
+                                    stats = stats,
+                                    todayIso = todayIso,
+                                    isThreeCol = columns == 3,
+                                    isDense = isDense,
+                                    interactive = interactive,
+                                    modifier = GlanceModifier.defaultWeight(),
+                                )
+                            } else {
+                                Spacer(modifier = GlanceModifier.defaultWeight())
+                            }
+                        }
+                    }
+                    Spacer(modifier = GlanceModifier.height(if (isDense) 5.dp else 7.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayHabitTile(
+    habit: Habit,
+    stats: HabitStats,
+    todayIso: String,
+    isThreeCol: Boolean,
+    isDense: Boolean,
+    interactive: Boolean,
+    modifier: GlanceModifier,
+) {
+    val accent = Color(habit.colorHex)
+    val slipColor = Color(HabitPresets.SLIP_COLOR_HEX)
+    val isFilled = stats.todayStatus == DayStatus.COMPLETED || stats.todayStatus == DayStatus.SLIPPED
+
+    val bg = when (stats.todayStatus) {
+        DayStatus.COMPLETED -> ColorProvider(accent)
+        DayStatus.PARTIAL -> ColorProvider(accent.copy(alpha = 0.28f))
+        DayStatus.SLIPPED -> ColorProvider(slipColor)
+        DayStatus.EMPTY -> GlanceTheme.colors.surfaceVariant
+    }
+    val primaryText = if (isFilled) ColorProvider(Color.White) else GlanceTheme.colors.onSurface
+    val secondaryText = if (isFilled) ColorProvider(Color(0xDDFFFFFF)) else GlanceTheme.colors.onSurfaceVariant
+    val pillBg = if (isFilled) ColorProvider(Color(0x33FFFFFF)) else GlanceTheme.colors.widgetBackground
+
+    val badgeText = when (habit.type) {
+        HabitType.AVOID -> when (stats.todayStatus) {
+            DayStatus.COMPLETED -> "✓ Clean"
+            DayStatus.SLIPPED -> "✕ Slip"
+            else -> "+ Clean"
+        }
+        HabitType.BUILD -> if (habit.effectiveTarget > 1) {
+            if (stats.todayStatus == DayStatus.COMPLETED) "✓ ${stats.todayCount}/${stats.dailyTarget}"
+            else "${stats.todayCount}/${stats.dailyTarget}"
+        } else {
+            if (stats.todayStatus == DayStatus.COMPLETED) "✓ Done" else "Tap"
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .cornerRadius(if (isThreeCol) 14.dp else 16.dp)
+            .background(bg)
+            .padding(
+                horizontal = if (isThreeCol) 8.dp else 11.dp,
+                vertical = if (isDense) 6.dp else if (isThreeCol) 7.dp else 9.dp,
+            )
+            .let { mod ->
+                if (interactive) {
+                    mod.clickable(
+                        actionRunCallback<ToggleDayAction>(
+                            actionParametersOf(
+                                HabitWidgetKeys.PARAM_HABIT_ID to habit.id,
+                                HabitWidgetKeys.PARAM_DATE_ISO to todayIso,
+                            )
+                        )
+                    )
+                } else mod
+            },
+    ) {
+        // Top row: Emoji (or dot) + streak
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (habit.emoji.isNotBlank()) {
+                Text(
+                    text = habit.emoji,
+                    style = TextStyle(fontSize = if (isThreeCol) 14.sp else 17.sp),
+                )
+            } else {
+                Box(
+                    modifier = GlanceModifier
+                        .size(10.dp)
+                        .cornerRadius(5.dp)
+                        .background(if (isFilled) ColorProvider(Color.White) else ColorProvider(accent)),
+                ) {}
+            }
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Text(
+                text = "🔥${stats.currentStreak}d",
+                maxLines = 1,
+                style = TextStyle(
+                    color = secondaryText,
+                    fontSize = if (isThreeCol) 10.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.height(if (isDense) 2.dp else 4.dp))
+
+        // Middle: Habit Name
+        Text(
+            text = habit.name,
+            maxLines = 1,
+            style = TextStyle(
+                color = primaryText,
+                fontSize = if (isThreeCol) 11.sp else 13.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+
+        Spacer(modifier = GlanceModifier.height(if (isDense) 3.dp else 5.dp))
+
+        // Bottom: Status pill + optional undo (-) button for multi-count
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .cornerRadius(8.dp)
+                    .background(pillBg)
+                    .padding(horizontal = if (isThreeCol) 6.dp else 8.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeText,
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = primaryText,
+                        fontSize = if (isThreeCol) 10.sp else 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+            }
+
+            Spacer(modifier = GlanceModifier.defaultWeight())
+
+            if (habit.type == HabitType.BUILD && habit.effectiveTarget > 1 && stats.todayCount > 0 && interactive) {
+                Box(
+                    modifier = GlanceModifier
+                        .size(20.dp)
+                        .cornerRadius(10.dp)
+                        .background(pillBg)
+                        .clickable(
+                            actionRunCallback<DecrementDayAction>(
+                                actionParametersOf(
+                                    HabitWidgetKeys.PARAM_HABIT_ID to habit.id,
+                                    HabitWidgetKeys.PARAM_DATE_ISO to todayIso,
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "−",
+                        style = TextStyle(
+                            color = primaryText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * VIEW 2: Unified Week Matrix (All Habits x 7 Days + Live Streaks).
  */
 @Composable
 private fun WeekMatrixContent(
@@ -206,8 +563,7 @@ private fun WeekMatrixContent(
 ) {
     val endDay = today.plusWeeks(weekOffset.toLong())
     val weekDates = (6L downTo 0L).map { endDay.minusDays(it) }
-    val startDay = weekDates.first()
-    val rangeLabel = formatWeekRange(startDay, endDay)
+    val rangeLabel = formatWeekRange(weekDates.first(), endDay)
     val todayMonth = YearMonth.from(today)
 
     Column(
@@ -218,121 +574,74 @@ private fun WeekMatrixContent(
             .cornerRadius(24.dp)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        // 1. Header: Month toggle | < Week Range > | + Add
+        WidgetModeHeader(
+            activeMode = WidgetViewMode.WEEK_MATRIX,
+            interactive = interactive,
+        )
+
+        Spacer(modifier = GlanceModifier.height(6.dp))
+
+        // Compact Week Navigation bar
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            MiniCircleButton(
+                label = "‹",
+                size = 24.dp,
+                onClick = actionRunCallback<ShiftWeekAction>(
+                    actionParametersOf(HabitWidgetKeys.PARAM_DELTA to -1)
+                ),
+            )
             Box(
                 modifier = GlanceModifier
-                    .height(28.dp)
-                    .cornerRadius(14.dp)
-                    .background(GlanceTheme.colors.surfaceVariant)
-                    .padding(horizontal = 9.dp)
+                    .defaultWeight()
                     .let { mod ->
-                        if (interactive) mod.clickable(actionRunCallback<ToggleViewModeAction>())
-                        else mod
+                        if (interactive) {
+                            mod.clickable(
+                                actionRunCallback<ShiftWeekAction>(
+                                    actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 0)
+                                )
+                            )
+                        } else mod
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "📅 Month",
+                    text = rangeLabel,
+                    maxLines = 1,
                     style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
+                        color = GlanceTheme.colors.onSurface,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
             }
-
-            Spacer(modifier = GlanceModifier.width(6.dp))
-
-            // Week navigation
-            Row(
-                modifier = GlanceModifier.defaultWeight(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            if (weekOffset < 0 && interactive) {
                 MiniCircleButton(
-                    label = "‹",
-                    size = 26.dp,
+                    label = "›",
+                    size = 24.dp,
                     onClick = actionRunCallback<ShiftWeekAction>(
-                        actionParametersOf(HabitWidgetKeys.PARAM_DELTA to -1)
+                        actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 1)
                     ),
                 )
-                Box(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .let { mod ->
-                            if (interactive) {
-                                mod.clickable(
-                                    actionRunCallback<ShiftWeekAction>(
-                                        actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 0)
-                                    )
-                                )
-                            } else mod
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
+            } else {
+                Box(modifier = GlanceModifier.size(24.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        text = rangeLabel,
-                        maxLines = 1,
+                        text = "›",
                         style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 13.sp,
+                            color = ColorProvider(Color(0x44888888)),
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                         ),
                     )
                 }
-                if (weekOffset < 0 && interactive) {
-                    MiniCircleButton(
-                        label = "›",
-                        size = 26.dp,
-                        onClick = actionRunCallback<ShiftWeekAction>(
-                            actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 1)
-                        ),
-                    )
-                } else {
-                    Box(modifier = GlanceModifier.size(26.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "›",
-                            style = TextStyle(
-                                color = ColorProvider(Color(0x44888888)),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = GlanceModifier.width(6.dp))
-
-            Box(
-                modifier = GlanceModifier
-                    .size(28.dp)
-                    .cornerRadius(14.dp)
-                    .background(GlanceTheme.colors.secondaryContainer)
-                    .let { mod ->
-                        if (interactive) mod.clickable(actionRunCallback<OpenHabitManagerAction>())
-                        else mod
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "+",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSecondaryContainer,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
             }
         }
 
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(5.dp))
 
-        // 2. Column Headers: Habit | 7 days | Streak (9 children <= 10 Glance limit)
+        // Column Headers: Habit | 7 days | Streak
         Row(
             modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -367,16 +676,12 @@ private fun WeekMatrixContent(
                 modifier = GlanceModifier.width(30.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                Text(
-                    text = "🔥",
-                    style = TextStyle(fontSize = 11.sp),
-                )
+                Text(text = "🔥", style = TextStyle(fontSize = 11.sp))
             }
         }
 
         Spacer(modifier = GlanceModifier.height(4.dp))
 
-        // 3. Scrollable Habit Rows
         LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
             items(habits, itemId = { it.id.hashCode().toLong() }) { habit ->
                 val stats = StreakCalculator.calculateStats(habit, todayMonth, today)
@@ -388,7 +693,7 @@ private fun WeekMatrixContent(
                         today = today,
                         interactive = interactive,
                     )
-                    Spacer(modifier = GlanceModifier.height(5.dp))
+                    Spacer(modifier = GlanceModifier.height(4.dp))
                 }
             }
         }
@@ -409,16 +714,14 @@ private fun WeekMatrixHabitRow(
     val slipProvider = ColorProvider(Color(HabitPresets.SLIP_COLOR_HEX))
     val whiteProvider = ColorProvider(Color.White)
 
-    // 9 children total: Name + 7 day cells + Streak
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
             .cornerRadius(12.dp)
             .background(GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left: Habit label (tap opens this habit's Monthly Calendar)
         Row(
             modifier = GlanceModifier
                 .defaultWeight()
@@ -434,10 +737,7 @@ private fun WeekMatrixHabitRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (habit.emoji.isNotBlank()) {
-                Text(
-                    text = habit.emoji,
-                    style = TextStyle(fontSize = 14.sp),
-                )
+                Text(text = habit.emoji, style = TextStyle(fontSize = 14.sp))
             } else {
                 Box(
                     modifier = GlanceModifier
@@ -458,7 +758,6 @@ private fun WeekMatrixHabitRow(
             )
         }
 
-        // Middle: 7 tappable day circles
         for (date in weekDates) {
             val iso = date.toString()
             val status = habit.statusOn(iso)
@@ -523,7 +822,6 @@ private fun WeekMatrixHabitRow(
             }
         }
 
-        // Right: Streak
         Box(
             modifier = GlanceModifier.width(30.dp),
             contentAlignment = Alignment.CenterEnd,
@@ -542,22 +840,20 @@ private fun WeekMatrixHabitRow(
 }
 
 /**
- * VIEW 2: Unified Monthly Calendar with Emoji Indicators + Clean Emoji Filter Dock.
- * - "All" mode shows completed habit emojis under every day of the month.
- * - Selecting a single habit icon switches to crisp full-color interactive day pills.
+ * VIEW 3: Unified Monthly Calendar (Color Dots OR Emojis via app setting) + Emoji Filter Dock.
  */
 @Composable
 private fun UnifiedMonthCalendarContent(
     habits: List<Habit>,
     selectedHabit: Habit?,
     displayMonth: YearMonth,
+    markerStyle: CalendarMarkerStyle,
     today: LocalDate,
     interactive: Boolean,
 ) {
     val size = LocalSize.current
     val isCompact = size.height < 210.dp
     val isLarge = size.height >= 280.dp
-    val headerBtnSize = if (isCompact) 24.dp else 28.dp
 
     val monthTitle = "${
         displayMonth.month.getDisplayName(JavaTextStyle.SHORT, Locale.getDefault())
@@ -574,153 +870,76 @@ private fun UnifiedMonthCalendarContent(
                 vertical = if (isCompact) 8.dp else 10.dp,
             ),
     ) {
-        // 1. Header: Week toggle | < Month Year > | + Add
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = GlanceModifier
-                    .height(headerBtnSize)
-                    .cornerRadius(headerBtnSize / 2)
-                    .background(GlanceTheme.colors.surfaceVariant)
-                    .padding(horizontal = 9.dp)
-                    .let { mod ->
-                        if (interactive) mod.clickable(actionRunCallback<ToggleViewModeAction>())
-                        else mod
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "▦ Week",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
+        WidgetModeHeader(
+            activeMode = WidgetViewMode.MONTH_CALENDAR,
+            interactive = interactive,
+        )
 
-            Spacer(modifier = GlanceModifier.width(6.dp))
+        Spacer(modifier = GlanceModifier.height(5.dp))
 
-            Row(
-                modifier = GlanceModifier.defaultWeight(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                MiniCircleButton(
-                    label = "‹",
-                    size = 26.dp,
-                    onClick = actionRunCallback<ShiftMonthAction>(
-                        actionParametersOf(HabitWidgetKeys.PARAM_DELTA to -1)
-                    ),
-                )
-                Box(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .let { mod ->
-                            if (interactive) {
-                                mod.clickable(
-                                    actionRunCallback<ShiftMonthAction>(
-                                        actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 0)
-                                    )
-                                )
-                            } else mod
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = monthTitle,
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                }
-                MiniCircleButton(
-                    label = "›",
-                    size = 26.dp,
-                    onClick = actionRunCallback<ShiftMonthAction>(
-                        actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 1)
-                    ),
-                )
-            }
-
-            Spacer(modifier = GlanceModifier.width(6.dp))
-
-            Box(
-                modifier = GlanceModifier
-                    .size(headerBtnSize)
-                    .cornerRadius(headerBtnSize / 2)
-                    .background(GlanceTheme.colors.secondaryContainer)
-                    .let { mod ->
-                        if (interactive) mod.clickable(actionRunCallback<OpenHabitManagerAction>())
-                        else mod
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "+",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSecondaryContainer,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
-        }
-
-        Spacer(modifier = GlanceModifier.height(6.dp))
-
-        // 2. Clean Compact Emoji Filter Dock (All + up to 6 circular emoji icon buttons)
+        // Compact Emoji Filter Dock + Month Nav
         EmojiFilterDock(
             habits = habits,
             selectedHabit = selectedHabit,
             interactive = interactive,
         )
 
-        // Optional compact stats bar when filtering to a single habit
-        if (selectedHabit != null) {
-            Spacer(modifier = GlanceModifier.height(5.dp))
-            val stats = StreakCalculator.calculateStats(selectedHabit, displayMonth, today)
-            val accentColor = Color(selectedHabit.colorHex)
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+        Spacer(modifier = GlanceModifier.height(4.dp))
+
+        // Month Navigation Row (with optional inline streak/today if a single habit is selected)
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiniCircleButton(
+                label = "‹",
+                size = 24.dp,
+                onClick = actionRunCallback<ShiftMonthAction>(
+                    actionParametersOf(HabitWidgetKeys.PARAM_DELTA to -1)
+                ),
+            )
+            Box(
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .let { mod ->
+                        if (interactive) {
+                            mod.clickable(
+                                actionRunCallback<ShiftMonthAction>(
+                                    actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 0)
+                                )
+                            )
+                        } else mod
+                    },
+                contentAlignment = Alignment.Center,
             ) {
+                val centerLabel = if (selectedHabit != null) {
+                    val stats = StreakCalculator.calculateStats(selectedHabit, displayMonth, today)
+                    "$monthTitle · 🔥${stats.currentStreak}d"
+                } else {
+                    monthTitle
+                }
                 Text(
-                    text = "${if (selectedHabit.emoji.isNotBlank()) "${selectedHabit.emoji} " else ""}${selectedHabit.name}",
+                    text = centerLabel,
                     maxLines = 1,
-                    modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )
-                Spacer(modifier = GlanceModifier.width(4.dp))
-                StatChip(text = "🔥 ${stats.currentStreak}d", isCompact = true)
-                Spacer(modifier = GlanceModifier.width(4.dp))
-                StatChip(text = "🏆 ${stats.bestStreak}d", isCompact = true)
-                Spacer(modifier = GlanceModifier.width(4.dp))
-                TodayActionControls(
-                    habit = selectedHabit,
-                    stats = stats,
-                    today = today,
-                    accentProvider = ColorProvider(accentColor),
-                    partialProvider = ColorProvider(accentColor.copy(alpha = 0.30f)),
-                    slipProvider = ColorProvider(Color(HabitPresets.SLIP_COLOR_HEX)),
-                    onAccentProvider = ColorProvider(Color.White),
-                    interactive = interactive,
-                )
             }
+            MiniCircleButton(
+                label = "›",
+                size = 24.dp,
+                onClick = actionRunCallback<ShiftMonthAction>(
+                    actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 1)
+                ),
+            )
         }
 
-        Spacer(modifier = GlanceModifier.height(5.dp))
+        Spacer(modifier = GlanceModifier.height(3.dp))
 
-        // 3. Weekday Headers (S M T W T F S)
+        // Weekday Headers
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             for (dayLabel in CalendarMonthBuilder.weekdayHeaders) {
                 Box(
@@ -742,9 +961,7 @@ private fun UnifiedMonthCalendarContent(
 
         Spacer(modifier = GlanceModifier.height(2.dp))
 
-        // 4. Monthly Grid
         if (selectedHabit == null) {
-            // UNIFIED ALL-HABITS EMOJI CALENDAR
             val weeks = buildMonthDateMatrix(displayMonth)
             Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                 for (week in weeks) {
@@ -753,9 +970,10 @@ private fun UnifiedMonthCalendarContent(
                         verticalAlignment = Alignment.Top,
                     ) {
                         for (date in week) {
-                            UnifiedEmojiDayCell(
+                            UnifiedMonthDayCell(
                                 date = date,
                                 habits = habits,
+                                markerStyle = markerStyle,
                                 today = today,
                                 isCompact = isCompact,
                                 interactive = interactive,
@@ -766,7 +984,6 @@ private fun UnifiedMonthCalendarContent(
                 }
             }
         } else {
-            // SINGLE-HABIT INTERACTIVE CALENDAR
             val accentColor = Color(selectedHabit.colorHex)
             val weeks = CalendarMonthBuilder.buildMonthWeeks(displayMonth, selectedHabit, today)
             Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
@@ -796,10 +1013,6 @@ private fun UnifiedMonthCalendarContent(
     }
 }
 
-/**
- * Clean, single-row Emoji Filter Dock (no ugly scrollable text pills).
- * Max 8 children in Row: [All] + up to 6 habit icon chips + optional [›] cycle button.
- */
 @Composable
 private fun EmojiFilterDock(
     habits: List<Habit>,
@@ -812,23 +1025,22 @@ private fun EmojiFilterDock(
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .cornerRadius(16.dp)
+            .cornerRadius(15.dp)
             .background(GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 5.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // "All" pill
         val allSelected = selectedHabit == null
         Box(
             modifier = GlanceModifier
-                .height(26.dp)
-                .cornerRadius(13.dp)
+                .height(24.dp)
+                .cornerRadius(12.dp)
                 .background(
                     if (allSelected) GlanceTheme.colors.primary
                     else GlanceTheme.colors.widgetBackground
                 )
-                .padding(horizontal = 10.dp)
+                .padding(horizontal = 9.dp)
                 .let { mod ->
                     if (interactive) {
                         mod.clickable(
@@ -859,8 +1071,8 @@ private fun EmojiFilterDock(
             ) {
                 Box(
                     modifier = GlanceModifier
-                        .size(26.dp)
-                        .cornerRadius(13.dp)
+                        .size(24.dp)
+                        .cornerRadius(12.dp)
                         .background(
                             if (isSelected) ColorProvider(accent)
                             else GlanceTheme.colors.widgetBackground
@@ -883,7 +1095,7 @@ private fun EmojiFilterDock(
                         text = symbol,
                         style = TextStyle(
                             color = if (isSelected) ColorProvider(Color.White) else ColorProvider(accent),
-                            fontSize = if (habit.emoji.isNotBlank()) 13.sp else 11.sp,
+                            fontSize = if (habit.emoji.isNotBlank()) 12.sp else 11.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         ),
@@ -895,7 +1107,7 @@ private fun EmojiFilterDock(
         if (hasMore && interactive) {
             MiniCircleButton(
                 label = "›",
-                size = 24.dp,
+                size = 22.dp,
                 onClick = actionRunCallback<SwitchHabitAction>(
                     actionParametersOf(HabitWidgetKeys.PARAM_DELTA to 1)
                 ),
@@ -905,9 +1117,10 @@ private fun EmojiFilterDock(
 }
 
 @Composable
-private fun UnifiedEmojiDayCell(
+private fun UnifiedMonthDayCell(
     date: LocalDate?,
     habits: List<Habit>,
+    markerStyle: CalendarMarkerStyle,
     today: LocalDate,
     isCompact: Boolean,
     interactive: Boolean,
@@ -922,7 +1135,21 @@ private fun UnifiedEmojiDayCell(
             val isToday = date == today
             val isFuture = date.isAfter(today)
 
-            val markers = if (isFuture) {
+            val dotColors: List<Long> = if (isFuture) {
+                emptyList()
+            } else {
+                buildList {
+                    for (habit in habits) {
+                        when (habit.statusOn(iso)) {
+                            DayStatus.COMPLETED -> add(habit.colorHex)
+                            DayStatus.SLIPPED -> add(HabitPresets.SLIP_COLOR_HEX)
+                            else -> Unit
+                        }
+                    }
+                }.take(6)
+            }
+
+            val emojiMarkers: String = if (isFuture || markerStyle == CalendarMarkerStyle.DOTS) {
                 ""
             } else {
                 buildString {
@@ -930,14 +1157,10 @@ private fun UnifiedEmojiDayCell(
                     for (habit in habits) {
                         val st = habit.statusOn(iso)
                         if (st == DayStatus.COMPLETED) {
-                            if (count < 6) {
-                                append(habit.emoji.ifBlank { "•" })
-                            }
+                            if (count < 6) append(habit.emoji.ifBlank { "•" })
                             count++
                         } else if (st == DayStatus.SLIPPED) {
-                            if (count < 6) {
-                                append("✕")
-                            }
+                            if (count < 6) append("✕")
                             count++
                         }
                     }
@@ -955,8 +1178,13 @@ private fun UnifiedEmojiDayCell(
                     .padding(top = 2.dp, start = 1.dp, end = 1.dp)
                     .let { mod ->
                         if (interactive && !isFuture) {
-                            // Tapping any day in All-mode switches to Week Matrix to quickly check off habits
-                            mod.clickable(actionRunCallback<ToggleViewModeAction>())
+                            mod.clickable(
+                                actionRunCallback<SetViewModeAction>(
+                                    actionParametersOf(
+                                        HabitWidgetKeys.PARAM_VIEW_MODE to WidgetViewMode.WEEK_MATRIX.name
+                                    )
+                                )
+                            )
                         } else mod
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -970,13 +1198,34 @@ private fun UnifiedEmojiDayCell(
                             else -> GlanceTheme.colors.onSurface
                         },
                         fontSize = if (isCompact) 10.sp else 11.sp,
-                        fontWeight = if (isToday || markers.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
+                        fontWeight = if (isToday || dotColors.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
                     ),
                 )
-                if (markers.isNotEmpty()) {
+
+                if (markerStyle == CalendarMarkerStyle.DOTS && dotColors.isNotEmpty()) {
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                    val dotRows = dotColors.chunked(3)
+                    for (dotRow in dotRows) {
+                        Row(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for (i in dotRow.indices) {
+                                if (i > 0) Spacer(modifier = GlanceModifier.width(2.dp))
+                                Box(
+                                    modifier = GlanceModifier
+                                        .size(5.dp)
+                                        .cornerRadius(3.dp)
+                                        .background(ColorProvider(Color(dotRow[i]))),
+                                ) {}
+                            }
+                        }
+                        Spacer(modifier = GlanceModifier.height(2.dp))
+                    }
+                } else if (markerStyle == CalendarMarkerStyle.EMOJI && emojiMarkers.isNotEmpty()) {
                     Text(
-                        text = markers,
+                        text = emojiMarkers,
                         maxLines = 2,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
@@ -1072,131 +1321,9 @@ private fun SingleHabitDaySlot(
 }
 
 @Composable
-private fun TodayActionControls(
-    habit: Habit,
-    stats: HabitStats,
-    today: LocalDate,
-    accentProvider: ColorProvider,
-    partialProvider: ColorProvider,
-    slipProvider: ColorProvider,
-    onAccentProvider: ColorProvider,
-    interactive: Boolean,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (habit.type == HabitType.BUILD && habit.effectiveTarget > 1 && stats.todayCount > 0 && interactive) {
-            Box(
-                modifier = GlanceModifier
-                    .size(24.dp)
-                    .cornerRadius(12.dp)
-                    .background(GlanceTheme.colors.surfaceVariant)
-                    .clickable(
-                        actionRunCallback<DecrementDayAction>(
-                            actionParametersOf(
-                                HabitWidgetKeys.PARAM_HABIT_ID to habit.id,
-                                HabitWidgetKeys.PARAM_DATE_ISO to today.toString(),
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "−",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
-            Spacer(modifier = GlanceModifier.width(3.dp))
-        }
-
-        val todayBg = when (stats.todayStatus) {
-            DayStatus.COMPLETED -> accentProvider
-            DayStatus.PARTIAL -> partialProvider
-            DayStatus.SLIPPED -> slipProvider
-            DayStatus.EMPTY -> GlanceTheme.colors.primaryContainer
-        }
-        val todayTextColor = when (stats.todayStatus) {
-            DayStatus.COMPLETED, DayStatus.SLIPPED -> onAccentProvider
-            DayStatus.PARTIAL -> GlanceTheme.colors.onSurface
-            DayStatus.EMPTY -> GlanceTheme.colors.onPrimaryContainer
-        }
-        val todayLabel = when (habit.type) {
-            HabitType.AVOID -> when (stats.todayStatus) {
-                DayStatus.COMPLETED -> "✓ Clean"
-                DayStatus.SLIPPED -> "✕ Slipped"
-                else -> "+ Clean?"
-            }
-            HabitType.BUILD -> if (habit.effectiveTarget > 1) {
-                if (stats.todayStatus == DayStatus.COMPLETED) {
-                    "✓ ${stats.todayCount}/${stats.dailyTarget}"
-                } else {
-                    "+1 (${stats.todayCount}/${stats.dailyTarget})"
-                }
-            } else {
-                if (stats.todayStatus == DayStatus.COMPLETED) "✓ Done" else "+ Done"
-            }
-        }
-
-        Box(
-            modifier = GlanceModifier
-                .cornerRadius(11.dp)
-                .background(todayBg)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
-                .let { mod ->
-                    if (interactive) {
-                        mod.clickable(
-                            actionRunCallback<ToggleDayAction>(
-                                actionParametersOf(
-                                    HabitWidgetKeys.PARAM_HABIT_ID to habit.id,
-                                    HabitWidgetKeys.PARAM_DATE_ISO to today.toString(),
-                                )
-                            )
-                        )
-                    } else mod
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = todayLabel,
-                style = TextStyle(
-                    color = todayTextColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatChip(
-    text: String,
-    isCompact: Boolean = false,
-) {
-    Box(
-        modifier = GlanceModifier
-            .cornerRadius(10.dp)
-            .background(GlanceTheme.colors.surfaceVariant)
-            .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 3.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                color = GlanceTheme.colors.onSurfaceVariant,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-        )
-    }
-}
-
-@Composable
 private fun MiniCircleButton(
     label: String,
-    size: Dp = 26.dp,
+    size: Dp = 24.dp,
     onClick: androidx.glance.action.Action,
 ) {
     Box(

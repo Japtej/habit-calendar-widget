@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
+import com.habitwidget.app.data.CalendarMarkerStyle
 import com.habitwidget.app.data.Habit
 import com.habitwidget.app.data.HabitPresets
 import com.habitwidget.app.data.HabitRepository
@@ -189,6 +190,7 @@ private fun HabitManagerScreen(
     }
     var editingHabit by remember { mutableStateOf<Habit?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var markerStyle by remember { mutableStateOf(repo.getCalendarMarkerStyle()) }
 
     fun refreshAll() {
         habits = repo.getHabits()
@@ -215,9 +217,9 @@ private fun HabitManagerScreen(
                         )
                         Text(
                             text = if (targetWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                                "Tap a habit to display on this widget, or add a new one"
+                                "Tap a habit to focus on calendar, or manage settings"
                             } else {
-                                "Manage build & avoid habits on your home screen widget"
+                                "Manage habits & widget display settings"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -262,7 +264,58 @@ private fun HabitManagerScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            // Widget Display Setting: Color Dots vs Emojis on Monthly Calendar
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Month Calendar Markers",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Choose how completed habits appear on the unified month grid",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = markerStyle == CalendarMarkerStyle.DOTS,
+                            onClick = {
+                                markerStyle = CalendarMarkerStyle.DOTS
+                                repo.setCalendarMarkerStyle(CalendarMarkerStyle.DOTS)
+                                refreshAll()
+                            },
+                            label = { Text("● Dots") },
+                        )
+                        FilterChip(
+                            selected = markerStyle == CalendarMarkerStyle.EMOJI,
+                            onClick = {
+                                markerStyle = CalendarMarkerStyle.EMOJI
+                                repo.setCalendarMarkerStyle(CalendarMarkerStyle.EMOJI)
+                                refreshAll()
+                            },
+                            label = { Text("😀 Emoji") },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             if (habits.isEmpty()) {
                 Box(

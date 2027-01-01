@@ -18,8 +18,14 @@ enum class DayStatus {
 }
 
 enum class WidgetViewMode {
+    TODAY_TILES,
     WEEK_MATRIX,
     MONTH_CALENDAR,
+}
+
+enum class CalendarMarkerStyle {
+    DOTS,
+    EMOJI,
 }
 
 data class Habit(

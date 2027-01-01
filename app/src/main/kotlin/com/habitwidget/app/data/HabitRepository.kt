@@ -204,8 +204,10 @@ class HabitRepository(context: Context) {
 
     fun getWidgetViewMode(appWidgetId: Int): WidgetViewMode {
         return when (prefs.getString(widgetViewModeKey(appWidgetId), null)) {
+            WidgetViewMode.TODAY_TILES.name, "SUMMARY" -> WidgetViewMode.TODAY_TILES
+            WidgetViewMode.WEEK_MATRIX.name -> WidgetViewMode.WEEK_MATRIX
             WidgetViewMode.MONTH_CALENDAR.name, "CALENDAR" -> WidgetViewMode.MONTH_CALENDAR
-            else -> WidgetViewMode.WEEK_MATRIX
+            else -> WidgetViewMode.TODAY_TILES
         }
     }
 
@@ -214,13 +216,24 @@ class HabitRepository(context: Context) {
     }
 
     fun toggleWidgetViewMode(appWidgetId: Int): WidgetViewMode {
-        val next = if (getWidgetViewMode(appWidgetId) == WidgetViewMode.WEEK_MATRIX) {
-            WidgetViewMode.MONTH_CALENDAR
-        } else {
-            WidgetViewMode.WEEK_MATRIX
+        val next = when (getWidgetViewMode(appWidgetId)) {
+            WidgetViewMode.TODAY_TILES -> WidgetViewMode.WEEK_MATRIX
+            WidgetViewMode.WEEK_MATRIX -> WidgetViewMode.MONTH_CALENDAR
+            WidgetViewMode.MONTH_CALENDAR -> WidgetViewMode.TODAY_TILES
         }
         setWidgetViewMode(appWidgetId, next)
         return next
+    }
+
+    fun getCalendarMarkerStyle(): CalendarMarkerStyle {
+        return when (prefs.getString(KEY_CALENDAR_MARKER_STYLE, null)) {
+            CalendarMarkerStyle.DOTS.name -> CalendarMarkerStyle.DOTS
+            else -> CalendarMarkerStyle.EMOJI
+        }
+    }
+
+    fun setCalendarMarkerStyle(style: CalendarMarkerStyle) {
+        prefs.edit().putString(KEY_CALENDAR_MARKER_STYLE, style.name).apply()
     }
 
     fun clearWidgetState(appWidgetId: Int) {
@@ -349,5 +362,6 @@ class HabitRepository(context: Context) {
         private const val PREFS_NAME = "habit_widget_prefs"
         private const val KEY_HABITS = "habits_json"
         private const val KEY_INITIALIZED = "habits_initialized"
+        private const val KEY_CALENDAR_MARKER_STYLE = "calendar_marker_style"
     }
 }

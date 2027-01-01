@@ -19,6 +19,7 @@ object HabitWidgetKeys {
     val PARAM_HABIT_ID = ActionParameters.Key<String>("habit_id")
     val PARAM_DATE_ISO = ActionParameters.Key<String>("date_iso")
     val PARAM_DELTA = ActionParameters.Key<Int>("delta")
+    val PARAM_VIEW_MODE = ActionParameters.Key<String>("view_mode")
 }
 
 object HabitWidgetUpdater {
@@ -166,6 +167,24 @@ class ToggleViewModeAction : ActionCallback {
     ) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
         HabitRepository(context).toggleWidgetViewMode(appWidgetId)
+        HabitWidgetUpdater.updateWidget(context, glanceId)
+    }
+}
+
+class SetViewModeAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val raw = parameters[HabitWidgetKeys.PARAM_VIEW_MODE] ?: return
+        val mode = try {
+            WidgetViewMode.valueOf(raw)
+        } catch (_: Exception) {
+            return
+        }
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+        HabitRepository(context).setWidgetViewMode(appWidgetId, mode)
         HabitWidgetUpdater.updateWidget(context, glanceId)
     }
 }
