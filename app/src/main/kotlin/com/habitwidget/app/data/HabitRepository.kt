@@ -140,25 +140,24 @@ class HabitRepository(context: Context) {
     fun getWidgetHabitId(appWidgetId: Int): String? {
         val habits = getHabits()
         if (habits.isEmpty()) return null
-        val storedId = prefs.getString(widgetHabitKey(appWidgetId), null)
-        return if (storedId != null && habits.any { it.id == storedId }) {
-            storedId
-        } else {
-            habits.first().id
-        }
+        val storedId = prefs.getString(widgetHabitKey(appWidgetId), FILTER_ALL)
+        if (storedId == FILTER_ALL || storedId == null) return null
+        return if (habits.any { it.id == storedId }) storedId else null
     }
 
-    fun setWidgetHabitId(appWidgetId: Int, habitId: String) {
-        prefs.edit().putString(widgetHabitKey(appWidgetId), habitId).apply()
+    fun setWidgetHabitId(appWidgetId: Int, habitId: String?) {
+        prefs.edit().putString(widgetHabitKey(appWidgetId), habitId ?: FILTER_ALL).apply()
     }
 
     fun cycleWidgetHabit(appWidgetId: Int, delta: Int): String? {
         val habits = getHabits()
         if (habits.isEmpty()) return null
+        // Cycle: null (ALL) -> habit[0] -> habit[1] -> ... -> null (ALL)
+        val options: List<String?> = listOf(null) + habits.map { it.id }
         val currentId = getWidgetHabitId(appWidgetId)
-        val currentIndex = habits.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
-        val nextIndex = ((currentIndex + delta) % habits.size + habits.size) % habits.size
-        val nextId = habits[nextIndex].id
+        val currentIndex = options.indexOf(currentId).coerceAtLeast(0)
+        val nextIndex = ((currentIndex + delta) % options.size + options.size) % options.size
+        val nextId = options[nextIndex]
         setWidgetHabitId(appWidgetId, nextId)
         return nextId
     }
@@ -188,16 +187,25 @@ class HabitRepository(context: Context) {
         return current
     }
 
+    fun getWidgetWeekOffset(appWidgetId: Int): Int {
+        return prefs.getInt(widgetWeekOffsetKey(appWidgetId), 0).coerceAtMost(0)
+    }
+
+    fun shiftWidgetWeekOffset(appWidgetId: Int, deltaWeeks: Int): Int {
+        val next = (getWidgetWeekOffset(appWidgetId) + deltaWeeks).coerceAtMost(0)
+        prefs.edit().putInt(widgetWeekOffsetKey(appWidgetId), next).apply()
+        return next
+    }
+
+    fun resetWidgetWeekOffset(appWidgetId: Int): Int {
+        prefs.edit().putInt(widgetWeekOffsetKey(appWidgetId), 0).apply()
+        return 0
+    }
+
     fun getWidgetViewMode(appWidgetId: Int): WidgetViewMode {
-        val raw = prefs.getString(widgetViewModeKey(appWidgetId), null)
-        return if (raw != null) {
-            try {
-                WidgetViewMode.valueOf(raw)
-            } catch (_: Exception) {
-                WidgetViewMode.SUMMARY
-            }
-        } else {
-            WidgetViewMode.SUMMARY
+        return when (prefs.getString(widgetViewModeKey(appWidgetId), null)) {
+            WidgetViewMode.MONTH_CALENDAR.name, "CALENDAR" -> WidgetViewMode.MONTH_CALENDAR
+            else -> WidgetViewMode.WEEK_MATRIX
         }
     }
 
@@ -206,10 +214,10 @@ class HabitRepository(context: Context) {
     }
 
     fun toggleWidgetViewMode(appWidgetId: Int): WidgetViewMode {
-        val next = if (getWidgetViewMode(appWidgetId) == WidgetViewMode.SUMMARY) {
-            WidgetViewMode.CALENDAR
+        val next = if (getWidgetViewMode(appWidgetId) == WidgetViewMode.WEEK_MATRIX) {
+            WidgetViewMode.MONTH_CALENDAR
         } else {
-            WidgetViewMode.SUMMARY
+            WidgetViewMode.WEEK_MATRIX
         }
         setWidgetViewMode(appWidgetId, next)
         return next
@@ -219,6 +227,7 @@ class HabitRepository(context: Context) {
         prefs.edit()
             .remove(widgetHabitKey(appWidgetId))
             .remove(widgetMonthKey(appWidgetId))
+            .remove(widgetWeekOffsetKey(appWidgetId))
             .remove(widgetViewModeKey(appWidgetId))
             .apply()
     }
@@ -332,9 +341,11 @@ class HabitRepository(context: Context) {
 
     private fun widgetHabitKey(appWidgetId: Int) = "widget_${appWidgetId}_habit_id"
     private fun widgetMonthKey(appWidgetId: Int) = "widget_${appWidgetId}_month"
+    private fun widgetWeekOffsetKey(appWidgetId: Int) = "widget_${appWidgetId}_week_offset"
     private fun widgetViewModeKey(appWidgetId: Int) = "widget_${appWidgetId}_view_mode"
 
     companion object {
+        const val FILTER_ALL = "__ALL__"
         private const val PREFS_NAME = "habit_widget_prefs"
         private const val KEY_HABITS = "habits_json"
         private const val KEY_INITIALIZED = "habits_initialized"

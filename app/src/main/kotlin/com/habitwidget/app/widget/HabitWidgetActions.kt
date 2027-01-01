@@ -10,6 +10,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.habitwidget.app.HabitManagerActivity
 import com.habitwidget.app.data.HabitRepository
+import com.habitwidget.app.data.WidgetViewMode
 import java.time.LocalDate
 
 object HabitWidgetKeys {
@@ -92,6 +93,20 @@ class SwitchHabitAction : ActionCallback {
     }
 }
 
+class SetCalendarFilterAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val rawId = parameters[HabitWidgetKeys.PARAM_HABIT_ID] ?: HabitRepository.FILTER_ALL
+        val habitId = if (rawId == HabitRepository.FILTER_ALL) null else rawId
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+        HabitRepository(context).setWidgetHabitId(appWidgetId, habitId)
+        HabitWidgetUpdater.updateWidget(context, glanceId)
+    }
+}
+
 class ShiftMonthAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
@@ -105,6 +120,24 @@ class ShiftMonthAction : ActionCallback {
             repo.resetWidgetDisplayMonth(appWidgetId)
         } else {
             repo.shiftWidgetDisplayMonth(appWidgetId, delta.toLong())
+        }
+        HabitWidgetUpdater.updateWidget(context, glanceId)
+    }
+}
+
+class ShiftWeekAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val delta = parameters[HabitWidgetKeys.PARAM_DELTA] ?: 0
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+        val repo = HabitRepository(context)
+        if (delta == 0) {
+            repo.resetWidgetWeekOffset(appWidgetId)
+        } else {
+            repo.shiftWidgetWeekOffset(appWidgetId, delta)
         }
         HabitWidgetUpdater.updateWidget(context, glanceId)
     }
@@ -143,11 +176,11 @@ class OpenHabitCalendarAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
-        val habitId = parameters[HabitWidgetKeys.PARAM_HABIT_ID] ?: return
+        val habitId = parameters[HabitWidgetKeys.PARAM_HABIT_ID]
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
         val repo = HabitRepository(context)
         repo.setWidgetHabitId(appWidgetId, habitId)
-        repo.setWidgetViewMode(appWidgetId, com.habitwidget.app.data.WidgetViewMode.CALENDAR)
+        repo.setWidgetViewMode(appWidgetId, WidgetViewMode.MONTH_CALENDAR)
         HabitWidgetUpdater.updateWidget(context, glanceId)
     }
 }
