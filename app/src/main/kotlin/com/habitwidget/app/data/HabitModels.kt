@@ -98,12 +98,20 @@ object HabitPresets {
 
     val colors: List<HabitColorPreset> = listOf(
         HabitColorPreset("Emerald", 0xFF10B981),
-        HabitColorPreset("Ocean", 0xFF3B82F6),
-        HabitColorPreset("Coral", 0xFFF43F5E),
-        HabitColorPreset("Amber", 0xFFF59E0B),
-        HabitColorPreset("Violet", 0xFF8B5CF6),
-        HabitColorPreset("Teal", 0xFF14B8A6),
+        HabitColorPreset("Royal Blue", 0xFF2563EB),
+        HabitColorPreset("Hot Pink", 0xFFEC4899),
+        HabitColorPreset("Sunflower", 0xFFEAB308),
+        HabitColorPreset("Purple", 0xFF7C3AED),
+        HabitColorPreset("Cyan", 0xFF06B6D4),
+        HabitColorPreset("Tangerine", 0xFFF97316),
+        HabitColorPreset("Crimson", 0xFFE11D48),
+        HabitColorPreset("Lime", 0xFF84CC16),
+        HabitColorPreset("Fuchsia", 0xFFD946EF),
+        HabitColorPreset("Bronze", 0xFFB45309),
+        HabitColorPreset("Slate", 0xFF64748B),
+        HabitColorPreset("Mint", 0xFF2DD4BF),
         HabitColorPreset("Indigo", 0xFF6366F1),
-        HabitColorPreset("Orange", 0xFFF97316),
+        HabitColorPreset("Coral", 0xFFFB7185),
+        HabitColorPreset("Amber", 0xFFD97706),
     )
 }

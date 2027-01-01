@@ -365,11 +365,14 @@ private fun HabitManagerScreen(
     }
 
     if (showAddDialog) {
+        val usedColors = habits.map { it.colorHex }.toSet()
+        val nextColor = HabitPresets.colors.firstOrNull { it.colorHex !in usedColors }?.colorHex
+            ?: HabitPresets.colors[habits.size % HabitPresets.colors.size].colorHex
         HabitEditorDialog(
             title = "New Habit",
             initialName = "",
             initialEmoji = "",
-            initialColorHex = HabitPresets.colors.first().colorHex,
+            initialColorHex = nextColor,
             initialType = HabitType.BUILD,
             initialDailyTarget = 1,
             initialUnit = "",
@@ -741,20 +744,30 @@ private fun HabitEditorDialog(
                         val selected = preset.colorHex == colorHex
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(Color(preset.colorHex))
                                 .then(
                                     if (selected) {
                                         Modifier.border(
-                                            3.dp,
+                                            2.5.dp,
                                             MaterialTheme.colorScheme.onSurface,
                                             CircleShape,
                                         )
                                     } else Modifier
                                 )
                                 .clickable { colorHex = preset.colorHex },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Text(
+                                    text = "✓",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -1146,7 +1146,7 @@ private fun UnifiedMonthDayCell(
                             else -> Unit
                         }
                     }
-                }.take(6)
+                }.take(8)
             }
 
             val emojiMarkers: String = if (isFuture || markerStyle == CalendarMarkerStyle.DOTS) {
@@ -1205,7 +1205,7 @@ private fun UnifiedMonthDayCell(
 
                 if (markerStyle == CalendarMarkerStyle.DOTS && dotColors.isNotEmpty()) {
                     Spacer(modifier = GlanceModifier.height(2.dp))
-                    val dotRows = dotColors.chunked(3)
+                    val dotRows = dotColors.chunked(4)
                     for (dotRow in dotRows) {
                         Row(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1215,7 +1215,7 @@ private fun UnifiedMonthDayCell(
                                 if (i > 0) Spacer(modifier = GlanceModifier.width(2.dp))
                                 Box(
                                     modifier = GlanceModifier
-                                        .size(5.dp)
+                                        .size(6.dp)
                                         .cornerRadius(3.dp)
                                         .background(ColorProvider(Color(dotRow[i]))),
                                 ) {}
