@@ -10,8 +10,8 @@ android {
     applicationId = "com.habitwidget.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 6
-    versionName = "1.5"
+    versionCode = 7
+    versionName = "1.5.1"
   }
 
   signingConfigs {
@@ -28,8 +28,8 @@ android {
       signingConfig = signingConfigs.getByName("debug")
     }
     release {
-      isMinifyEnabled = true
-      isShrinkResources = true
+      isMinifyEnabled = false
+      isShrinkResources = false
       signingConfig = signingConfigs.getByName("debug")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
