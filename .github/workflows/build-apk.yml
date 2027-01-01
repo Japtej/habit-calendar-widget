@@ -25,25 +25,25 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests & build Debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Run unit tests & build Release APK
+        run: ./gradlew testDebugUnitTest assembleRelease
 
-      - name: Upload Habit Widget APK Artifact
+      - name: Upload Habit Widget Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: habit-widget-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: habit-widget-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30
 
       - name: Publish direct-download APK release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk habit-calendar-widget.apk
+          cp app/build/outputs/apk/release/app-release.apk habit-calendar-widget.apk
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest habit-calendar-widget.apk --clobber
           else
             gh release create latest habit-calendar-widget.apk \
               --title "Habit Calendar Widget (Latest)" \
-              --notes "Latest Android 16 Habit Calendar Widget APK built automatically from main."
+              --notes "Latest signed Android 16 Habit Calendar Widget Release APK built automatically from main."
           fi
