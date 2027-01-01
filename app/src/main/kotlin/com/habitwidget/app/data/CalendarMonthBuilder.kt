@@ -40,7 +40,7 @@ object CalendarMonthBuilder {
                 CalendarDayCell(
                     date = date,
                     dayOfMonth = day,
-                    status = habit.statusOn(iso),
+                    status = habit.statusOn(iso, today),
                     count = habit.countOn(iso),
                     target = target,
                     isToday = date == today,

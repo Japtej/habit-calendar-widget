@@ -83,7 +83,7 @@ class HabitRepository(context: Context) {
      * Advances a day's log state on tap:
      * - BUILD (target == 1): toggles 0 <-> 1
      * - BUILD (target > 1): increments 0 -> 1 -> ... -> target, then wraps back to 0
-     * - AVOID: cycles 0 (unlogged) -> 1 (clean) -> -1 (slipped) -> 0
+     * - AVOID (auto-clean): toggles auto-clean (0) <-> slipped (-1)
      */
     fun stepDate(habitId: String, date: LocalDate): Habit? {
         if (date.isAfter(LocalDate.now())) return getHabit(habitId)
@@ -97,11 +97,7 @@ class HabitRepository(context: Context) {
                         val goal = habit.effectiveTarget
                         if (current >= goal) 0 else current + 1
                     }
-                    HabitType.AVOID -> when {
-                        current == 0 -> 1   // Clean day
-                        current > 0 -> -1   // Slipped
-                        else -> 0           // Clear
-                    }
+                    HabitType.AVOID -> if (current < 0) 0 else -1
                 }
                 val nextLogs = habit.dailyLogs.toMutableMap().apply {
                     if (nextValue == 0) remove(iso) else put(iso, nextValue)
@@ -289,6 +285,7 @@ class HabitRepository(context: Context) {
                 put("type", habit.type.name)
                 put("dailyTarget", habit.effectiveTarget)
                 put("unit", habit.unit)
+                put("createdDate", habit.createdDate)
                 val logsObj = JSONObject()
                 habit.dailyLogs.toSortedMap().forEach { (dateIso, count) ->
                     if (count != 0) logsObj.put(dateIso, count)
@@ -333,6 +330,9 @@ class HabitRepository(context: Context) {
                         }
                     }
 
+                    val inferredCreated = logsMap.keys.minOrNull() ?: LocalDate.now().toString()
+                    val createdDate = obj.optString("createdDate", "").ifBlank { inferredCreated }
+
                     add(
                         Habit(
                             id = obj.getString("id"),
@@ -342,6 +342,7 @@ class HabitRepository(context: Context) {
                             type = type,
                             dailyTarget = dailyTarget,
                             unit = unit,
+                            createdDate = createdDate,
                             dailyLogs = logsMap,
                         )
                     )

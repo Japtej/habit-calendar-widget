@@ -36,10 +36,11 @@ data class Habit(
     val type: HabitType = HabitType.BUILD,
     val dailyTarget: Int = 1,
     val unit: String = "",
+    val createdDate: String = LocalDate.now().toString(),
     /**
      * ISO date ("yyyy-MM-dd") -> integer log value:
      * - For BUILD habits: count completed that day (e.g. 0..8 glasses).
-     * - For AVOID habits: 1 = clean day (avoided), -1 = slipped.
+     * - For AVOID habits: -1 = slipped; any day in createdDate..today without -1 is auto-clean.
      */
     val dailyLogs: Map<String, Int> = emptyMap(),
 ) {
@@ -48,7 +49,7 @@ data class Habit(
 
     fun countOn(dateIso: String): Int = dailyLogs[dateIso] ?: 0
 
-    fun statusOn(dateIso: String): DayStatus {
+    fun statusOn(dateIso: String, today: LocalDate = LocalDate.now()): DayStatus {
         val value = dailyLogs[dateIso] ?: 0
         return when (type) {
             HabitType.BUILD -> when {
@@ -57,14 +58,31 @@ data class Habit(
                 else -> DayStatus.EMPTY
             }
             HabitType.AVOID -> when {
-                value > 0 -> DayStatus.COMPLETED // Clean day
                 value < 0 -> DayStatus.SLIPPED
-                else -> DayStatus.EMPTY
+                value > 0 -> DayStatus.COMPLETED
+                else -> {
+                    val date = try {
+                        LocalDate.parse(dateIso)
+                    } catch (_: Exception) {
+                        return DayStatus.EMPTY
+                    }
+                    val start = try {
+                        LocalDate.parse(createdDate)
+                    } catch (_: Exception) {
+                        today
+                    }
+                    if (!date.isBefore(start) && !date.isAfter(today)) {
+                        DayStatus.COMPLETED
+                    } else {
+                        DayStatus.EMPTY
+                    }
+                }
             }
         }
     }
 
-    fun isCompletedOn(dateIso: String): Boolean = statusOn(dateIso) == DayStatus.COMPLETED
+    fun isCompletedOn(dateIso: String, today: LocalDate = LocalDate.now()): Boolean =
+        statusOn(dateIso, today) == DayStatus.COMPLETED
 }
 
 data class HabitStats(

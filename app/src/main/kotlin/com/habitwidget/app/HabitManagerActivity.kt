@@ -725,7 +725,7 @@ private fun HabitEditorDialog(
                     }
                 } else {
                     Text(
-                        text = "Tap a day once for ✓ Clean (builds streak), twice for ✕ Slipped (red), third time to clear.",
+                        text = "Auto-clean every day from today. Only tap to log a slip (red ✕) and reset your streak.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

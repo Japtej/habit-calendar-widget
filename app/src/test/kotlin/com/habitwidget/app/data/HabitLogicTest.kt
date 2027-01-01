@@ -20,11 +20,10 @@ class HabitLogicTest {
             colorHex = 0xFF10B981,
             type = HabitType.BUILD,
             dailyTarget = 1,
+            createdDate = "2026-01-01",
             dailyLogs = mapOf(
-                // Earlier 5-day streak in Jan
                 "2026-01-10" to 1, "2026-01-11" to 1, "2026-01-12" to 1,
                 "2026-01-13" to 1, "2026-01-14" to 1,
-                // Active 4-day streak crossing Feb -> Mar
                 "2026-02-27" to 1, "2026-02-28" to 1, "2026-03-01" to 1, "2026-03-02" to 1,
             ),
         )
@@ -49,15 +48,16 @@ class HabitLogicTest {
             id = "water",
             name = "Drink Water",
             emoji = "💧",
-            colorHex = 0xFF3B82F6,
+            colorHex = 0xFF2563EB,
             type = HabitType.BUILD,
             dailyTarget = 8,
             unit = "glasses",
+            createdDate = "2026-12-01",
             dailyLogs = mapOf(
-                "2026-12-12" to 8, // completed
-                "2026-12-13" to 8, // completed
-                "2026-12-14" to 8, // completed (yesterday -> keeps 3-day streak active)
-                "2026-12-15" to 5, // partial today (5/8)
+                "2026-12-12" to 8,
+                "2026-12-13" to 8,
+                "2026-12-14" to 8,
+                "2026-12-15" to 5,
             ),
         )
 
@@ -76,46 +76,65 @@ class HabitLogicTest {
     }
 
     @Test
-    fun avoidHabit_tracksCleanStreaksAndCountsSlipsSeparately() {
+    fun avoidHabit_autoCleanFromCreatedDateUnlessSlipped() {
         val today = LocalDate.of(2026, 12, 15)
         val habit = Habit(
             id = "no-sugar",
             name = "No Junk Food",
             emoji = "🍭",
-            colorHex = 0xFF8B5CF6,
+            colorHex = 0xFF7C3AED,
             type = HabitType.AVOID,
+            createdDate = "2026-12-10",
             dailyLogs = mapOf(
-                "2026-12-10" to 1,  // clean
-                "2026-12-11" to 1,  // clean
-                "2026-12-12" to 1,  // clean (best = 3)
-                "2026-12-13" to -1, // slipped (breaks streak)
-                "2026-12-14" to 1,  // clean
-                "2026-12-15" to 1,  // clean (current = 2)
+                "2026-12-13" to -1, // Only the slip is logged; Dec 10,11,12,14,15 are auto-clean!
             ),
         )
 
         val stats = StreakCalculator.calculateStats(habit, YearMonth.of(2026, 12), today)
-        assertEquals(2, stats.currentStreak)
-        assertEquals(3, stats.bestStreak)
+        assertEquals(2, stats.currentStreak) // Dec 14, 15
+        assertEquals(3, stats.bestStreak)    // Dec 10, 11, 12
         assertEquals(5, stats.completedInMonth)
         assertEquals(1, stats.slippedInMonth)
         assertEquals(DayStatus.COMPLETED, stats.todayStatus)
 
         val weeks = CalendarMonthBuilder.buildMonthWeeks(YearMonth.of(2026, 12), habit, today)
+        val dec9 = weeks.flatten().filterNotNull().first { it.dayOfMonth == 9 }
+        val dec10 = weeks.flatten().filterNotNull().first { it.dayOfMonth == 10 }
         val dec13 = weeks.flatten().filterNotNull().first { it.dayOfMonth == 13 }
-        assertEquals(DayStatus.SLIPPED, dec13.status)
+        assertEquals(DayStatus.EMPTY, dec9.status)       // Before createdDate
+        assertEquals(DayStatus.COMPLETED, dec10.status)  // Auto-clean
+        assertEquals(DayStatus.SLIPPED, dec13.status)    // Slipped
+    }
+
+    @Test
+    fun avoidHabit_slippingTodayResetsCurrentStreakToZero() {
+        val today = LocalDate.of(2026, 12, 15)
+        val habit = Habit(
+            id = "no-smoking",
+            name = "No Smoking",
+            emoji = "🚭",
+            colorHex = 0xFFEC4899,
+            type = HabitType.AVOID,
+            createdDate = "2026-12-10",
+            dailyLogs = mapOf("2026-12-15" to -1),
+        )
+
+        val stats = StreakCalculator.calculateStats(habit, YearMonth.of(2026, 12), today)
+        assertEquals(0, stats.currentStreak)
+        assertEquals(5, stats.bestStreak) // Dec 10..14
+        assertEquals(DayStatus.SLIPPED, stats.todayStatus)
     }
 
     @Test
     fun calendarMonthBuilder_alignsSundayFirstGridAndMarksFutureDates() {
-        // December 2026 starts on Tuesday (index 2)
         val month = YearMonth.of(2026, 12)
         val today = LocalDate.of(2026, 12, 15)
         val habit = Habit(
             id = "read",
             name = "Read",
             emoji = "📚",
-            colorHex = 0xFF8B5CF6,
+            colorHex = 0xFF7C3AED,
+            createdDate = "2026-12-01",
             dailyLogs = mapOf("2026-12-01" to 1),
         )
 

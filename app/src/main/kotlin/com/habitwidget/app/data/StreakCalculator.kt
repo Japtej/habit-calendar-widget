@@ -14,27 +14,48 @@ object StreakCalculator {
         val completedDates = mutableSetOf<LocalDate>()
         var slippedInMonth = 0
 
-        for ((rawDate, _) in habit.dailyLogs) {
-            val parsed = try {
-                LocalDate.parse(rawDate)
+        if (habit.type == HabitType.AVOID) {
+            val start = try {
+                LocalDate.parse(habit.createdDate)
             } catch (_: DateTimeParseException) {
-                continue
+                today
             }
-            if (parsed.isAfter(today)) continue
+            val earliestLog = habit.dailyLogs.keys
+                .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+                .minOrNull()
+            val scanStart = if (earliestLog != null && earliestLog.isBefore(start)) earliestLog else start
 
-            when (habit.statusOn(rawDate)) {
-                DayStatus.COMPLETED -> completedDates.add(parsed)
-                DayStatus.SLIPPED -> {
-                    if (YearMonth.from(parsed) == displayMonth) {
-                        slippedInMonth++
+            var cursor = scanStart
+            while (!cursor.isAfter(today)) {
+                val iso = cursor.toString()
+                when (habit.statusOn(iso, today)) {
+                    DayStatus.COMPLETED -> completedDates.add(cursor)
+                    DayStatus.SLIPPED -> {
+                        if (YearMonth.from(cursor) == displayMonth) {
+                            slippedInMonth++
+                        }
                     }
+                    else -> Unit
                 }
-                else -> Unit
+                cursor = cursor.plusDays(1)
+            }
+        } else {
+            for ((rawDate, _) in habit.dailyLogs) {
+                val parsed = try {
+                    LocalDate.parse(rawDate)
+                } catch (_: DateTimeParseException) {
+                    continue
+                }
+                if (parsed.isAfter(today)) continue
+
+                if (habit.statusOn(rawDate, today) == DayStatus.COMPLETED) {
+                    completedDates.add(parsed)
+                }
             }
         }
 
         val todayIso = today.toString()
-        val currentStreak = computeCurrentStreak(completedDates, today)
+        val currentStreak = computeCurrentStreak(completedDates, today, habit.type)
         val bestStreak = computeBestStreak(completedDates)
         val completedInMonth = completedDates.count { YearMonth.from(it) == displayMonth }
 
@@ -46,16 +67,22 @@ object StreakCalculator {
             totalDaysInMonth = displayMonth.lengthOfMonth(),
             todayCount = habit.countOn(todayIso),
             dailyTarget = habit.effectiveTarget,
-            todayStatus = habit.statusOn(todayIso),
+            todayStatus = habit.statusOn(todayIso, today),
         )
     }
 
-    private fun computeCurrentStreak(dates: Set<LocalDate>, today: LocalDate): Int {
+    private fun computeCurrentStreak(
+        dates: Set<LocalDate>,
+        today: LocalDate,
+        type: HabitType,
+    ): Int {
         if (dates.isEmpty()) return 0
 
         val startDay = when {
             today in dates -> today
-            today.minusDays(1) in dates -> today.minusDays(1)
+            // For BUILD habits, keep yesterday's streak alive until the day ends;
+            // for auto-clean AVOID habits, today not in dates means the user slipped today -> streak is 0.
+            type == HabitType.BUILD && today.minusDays(1) in dates -> today.minusDays(1)
             else -> return 0
         }
 
