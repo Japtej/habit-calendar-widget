@@ -32,6 +32,7 @@ object HabitWidgetUpdater {
     }
 
     suspend fun updateAllWidgets(context: Context) {
+        MidnightRefreshScheduler.scheduleNextMidnight(context)
         val manager = GlanceAppWidgetManager(context)
         val widget = HabitCalendarWidget()
         val ids = manager.getGlanceIds(HabitCalendarWidget::class.java)
